@@ -1,0 +1,7 @@
+{
+    "python.testing.pytestArgs": [
+        "Store_Sales"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true
+}
