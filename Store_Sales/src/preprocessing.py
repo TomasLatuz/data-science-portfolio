@@ -33,3 +33,55 @@ def clean_holidays(df):
     df = df.drop(columns=["transferred"], errors="ignore")
     return df
 
+def add_store_info_and_holidays(df_timeseries, df_holidays, df_stores):
+    # Agregar información de tiendas
+    df_out = df_timeseries.merge(df_stores, on="store_nbr", how="left").copy()
+
+    # Limpiar holidays
+    df_holidays_clean = clean_holidays(df_holidays)
+    holidays = df_holidays_clean.copy()
+
+    # Asegurar tipos
+    df_out["date"] = pd.to_datetime(df_out["date"])
+    holidays["date"] = pd.to_datetime(holidays["date"])
+
+    # Separar holidays según alcance
+    hol_national = holidays[holidays["locale"] == "National"][["date", "description"]].copy()
+    hol_regional = holidays[holidays["locale"] == "Regional"][["date", "locale_name", "description"]].copy()
+    hol_local = holidays[holidays["locale"] == "Local"][["date", "locale_name", "description"]].copy()
+
+    # Renombrar para evitar choques
+    hol_national = hol_national.rename(columns={"description": "description_national"})
+    hol_regional = hol_regional.rename(columns={
+        "locale_name": "state",
+        "description": "description_regional"
+    })
+    hol_local = hol_local.rename(columns={
+        "locale_name": "city",
+        "description": "description_local"
+    })
+
+    # Merge National
+    df_out = df_out.merge(hol_national, on="date", how="left")
+
+    # Merge Regional
+    df_out = df_out.merge(hol_regional, on=["date", "state"], how="left")
+
+    # Merge Local
+    df_out = df_out.merge(hol_local, on=["date", "city"], how="left")
+
+    # Prioridad: Local > Regional > National
+    df_out["holiday"] = (
+        df_out["description_local"]
+        .combine_first(df_out["description_regional"])
+        .combine_first(df_out["description_national"])
+    )
+
+    # Limpiar columnas auxiliares
+    df_out = df_out.drop(columns=[
+        "description_local",
+        "description_regional",
+        "description_national"
+    ])
+
+    return df_out
